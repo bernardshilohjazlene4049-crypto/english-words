@@ -987,3 +987,275 @@ body.exam-locked .w-tok {
   .drill-type-grid { grid-template-columns: 1fr; }
   .sw-toast { left: 12px; right: 12px; bottom: calc(74px + env(safe-area-inset-bottom, 0px)); justify-content: space-between; }
 }
+
+
+/* === V4.0 UPGRADE STYLES (Desktop Sidebar, Learning Path, Immersive/Focus Modes, 7 Syntactic Labs & Pedagogical Animations) === */
+.app-workspace-shell {
+  max-width: 1360px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  gap: 16px;
+  padding: 0 20px;
+  align-items: start;
+}
+.app-workspace-shell .wrap {
+  max-width: 100%;
+  margin: 16px 0 40px;
+  padding: 0;
+}
+.app-workspace-shell.sidebar-collapsed {
+  grid-template-columns: 56px minmax(0, 1fr);
+}
+.desktop-sidebar {
+  position: sticky;
+  top: 76px;
+  margin-top: 16px;
+  background: var(--glass);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 12px;
+  box-shadow: var(--shadow);
+  transition: padding .18s ease;
+}
+.sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.sidebar-title { font-size: 13.5px; color: var(--ink); white-space: nowrap; overflow: hidden; }
+.app-workspace-shell.sidebar-collapsed .sidebar-title,
+.app-workspace-shell.sidebar-collapsed .path-step-meta,
+.app-workspace-shell.sidebar-collapsed .sidebar-foot {
+  display: none;
+}
+.app-workspace-shell.sidebar-collapsed .desktop-sidebar { padding: 10px 7px; }
+.app-workspace-shell.sidebar-collapsed .path-step-btn { justify-content: center; padding: 8px 4px; }
+
+.learning-path-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.path-step-btn {
+  appearance: none;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--line);
+  background: var(--glass-sub);
+  color: var(--ink);
+  border-radius: 13px;
+  padding: 8px 10px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: border-color .15s, background .15s, transform .15s;
+}
+.path-step-btn:hover { border-color: var(--green); background: var(--glass-strong); }
+.path-step-btn.active { border-color: var(--green); background: var(--soft); }
+.path-num {
+  width: 24px; height: 24px; border-radius: 50%;
+  background: var(--soft); color: var(--green-deep);
+  font-size: 11.5px; font-weight: 800;
+  display: grid; place-items: center; flex: none;
+}
+.path-step-btn.done .path-num { background: var(--green); color: #fff; }
+.path-step-meta { min-width: 0; flex: 1; }
+.path-step-meta b { display: block; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.path-step-meta span { display: block; font-size: 11px; color: var(--muted); }
+.sidebar-foot {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Immersive Practice Mode & Focus Reading Mode */
+.mode-float-bar {
+  position: sticky;
+  top: 0;
+  z-index: 95;
+  background: var(--glass-strong);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--line);
+  padding: 8px 18px;
+}
+.mode-float-inner {
+  max-width: 980px;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+body.immersive-mode .topbar,
+body.immersive-mode .main-nav-strip,
+body.immersive-mode .desktop-sidebar,
+body.focus-read-mode .topbar,
+body.focus-read-mode .main-nav-strip,
+body.focus-read-mode .desktop-sidebar {
+  display: none !important;
+}
+body.immersive-mode .app-workspace-shell,
+body.focus-read-mode .app-workspace-shell {
+  display: block;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 0 18px;
+}
+body.focus-read-mode .app-workspace-shell { max-width: 880px; }
+body.focus-read-mode .g-card { font-size: 15.5px; line-height: 1.82; }
+body.immersive-mode .trainer-layout { grid-template-columns: 1fr; }
+
+/* Storage Save Failure Alert */
+.storage-warn-wrap {
+  max-width: 1360px;
+  margin: 10px auto 0;
+  padding: 0 20px;
+}
+.storage-warn-card {
+  background: rgba(220, 38, 38, 0.10);
+  border: 1.5px solid var(--danger);
+  border-radius: 14px;
+  padding: 10px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+}
+
+/* 7 Interactive Syntactic Transformation Labs */
+.lab-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.lab-token-stage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 18px 16px;
+  border-radius: 16px;
+  background: var(--glass-sub);
+  border: 1.5px solid var(--line);
+  min-height: 86px;
+  align-items: center;
+}
+.lab-tok-chip {
+  display: inline-flex;
+  flex-direction: column;
+  padding: 8px 13px;
+  border-radius: 12px;
+  background: var(--glass-strong);
+  border: 1.5px solid var(--line-strong);
+  box-shadow: 0 4px 12px -6px rgba(10, 36, 54, 0.14);
+  will-change: transform, opacity;
+}
+.lab-tok-chip.is-hi {
+  border-color: var(--green);
+  background: var(--soft);
+}
+.lab-tok-chip.is-sig {
+  border-color: var(--ocean);
+  background: rgba(2, 132, 199, 0.11);
+}
+.lab-tok-chip.is-bad {
+  border-color: var(--danger);
+  background: rgba(220, 38, 38, 0.12);
+}
+.lab-tok-chip .tok-w { font-size: 15px; font-weight: 800; color: var(--ink); }
+.lab-tok-chip .tok-r { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+/* Meaningful Pedagogical Feedback Animations (GPU transform/opacity only) */
+@keyframes wsgPulseRight {
+  0% { transform: scale(0.985); }
+  50% { transform: scale(1.012); }
+  100% { transform: scale(1); }
+}
+@keyframes wsgShakeWrong {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
+@keyframes wsgStepReveal {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.anim-right { animation: wsgPulseRight 0.26s ease-out; }
+.anim-wrong { animation: wsgShakeWrong 0.26s ease-in-out; }
+.step-line { animation: wsgStepReveal 0.22s ease-out; }
+
+/* Three-Tier Grammar Calibration & Handout Provenance Boxes */
+.three-tier-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.tier-box {
+  padding: 9px 11px;
+  border-radius: 11px;
+  background: var(--glass);
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+}
+.tier-box b { display: block; font-size: 11.5px; margin-bottom: 3px; }
+.provenance-box {
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  background: rgba(2, 132, 199, 0.07);
+  border: 1px dashed rgba(2, 132, 199, 0.35);
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+/* Rich Vocab Popover Tags */
+.voc-tag-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.voc-chip {
+  font-size: 11.5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--glass);
+  border: 1px solid var(--line);
+}
+.phrase-match-box {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(124, 58, 237, 0.09);
+  border: 1px solid rgba(124, 58, 237, 0.30);
+  font-size: 12.5px;
+}
+
+@media (max-width: 1080px) {
+  .app-workspace-shell,
+  .app-workspace-shell.sidebar-collapsed {
+    display: block;
+    padding: 0 16px;
+  }
+  .desktop-sidebar { display: none !important; }
+  .three-tier-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+  .app-workspace-shell { padding: 0 12px; }
+  .app-workspace-shell .wrap { margin: 12px 0 calc(84px + env(safe-area-inset-bottom, 0px)); }
+  body.immersive-mode .mobile-dock,
+  body.focus-read-mode .mobile-dock { display: none !important; }
+}
+@media print {
+  .desktop-sidebar, #modeFloatExitBar, #storageWarnBanner { display: none !important; }
+  .app-workspace-shell { display: block !important; padding: 0 !important; }
+}
