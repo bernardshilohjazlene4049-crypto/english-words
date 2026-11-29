@@ -1,10 +1,13 @@
 {
-  "name": "english-words-grammar-v3",
-  "version": "3.0.0",
+  "name": "english-words-grammar-v4",
+  "version": "4.0.0",
   "private": true,
-  "description": "辽宁专升本英语 · 3000核心词与语法学习系统 V3.0",
+  "description": "辽宁专升本英语 · 3000核心双语词典与语法学习系统 V4.0",
   "scripts": {
-    "validate": "node scripts/validate-grammar-bank.mjs",
+    "validate:bank": "node scripts/validate-grammar-bank.mjs",
+    "validate:vocab": "node scripts/validate-vocab-dict.mjs",
+    "validate:drills": "node scripts/validate-drills.mjs",
+    "validate": "node scripts/validate-grammar-bank.mjs && node scripts/validate-vocab-dict.mjs && node scripts/validate-drills.mjs",
     "test": "node tests/grammar-e2e.spec.mjs",
     "daily-words": "node scripts/update-daily-words.mjs"
   }
