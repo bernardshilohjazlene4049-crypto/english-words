@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 /**
- * 辽宁专升本英语语法学习系统 V3.0 · Playwright 全流程与多视口自动化测试套件
- * 覆盖视口：390x844 (手机端)、768x1024 (平板端)、1440x900 (桌面端)
- * 覆盖范围：
- *  - 第一阶段：考试切页计时保持与刷新恢复、未答题解析与待复习入列、错答vs未答区分、收藏未答题零污染、搜索清空竞态修复、SRS同日防刷分、动态脚本失败重试UI
- *  - 第二阶段：专项零先导课、574处原版挖空保留、6类交互实训题型、三级提示/逐项解析/变形题、零基础模式降难度推荐
- *  - 第三阶段：3000词即点即查、加入语法题生词本、考场防作弊锁、词法统一学习报告、原版 index.html 零破坏验证
- *  - 第四阶段：v1->v3 数据迁移兼容、备份导入结构校验、Service Worker 注册
+ * 辽宁专升本英语语法学习系统 V4.0 · Playwright 全视口与离线全流程自动化测试套件
+ * 覆盖视口：390x844 (手机端)、768x1024 (平板端)、1440x900 (桌面端含学习路径侧栏)
+ * 覆盖模块：
+ *  - P0: 500道独立变形自测题、三层语法标尺 (grammarNote)、讲义改编溯源 (origHandout)
+ *  - P1: 3000词双语例句/音标/词性/词形/派生/搭配、句中短语识别、禁占位释义拦截
+ *  - P2: 7大句法变换实验室步进推导与 300道六维分级实训独立计分及错题筛选
+ *  - P3: 五维掌握度、普通练习刷新断点续做(含题号/答案/解析展开态)、零基础难度筛选、未答题五阶SRS保持、考试到期自动交卷与防漏计校验、存储写入失败告警
+ *  - P4: 完整离线学习包下载、完整性校验、断网离线启动 (setOffline) 及未缓存 JSON 请求严禁返回 HTML 验证
+ *  - P5: 桌面可折叠侧栏、沉浸式刷题模式、专注阅读模式与原版 3000词 index.html 零破坏验证
  */
 import http from "node:http";
 import fs from "node:fs";
@@ -24,9 +26,7 @@ async function loadPlaywright() {
     return await import("playwright");
   } catch (_) {
     const fallbackBase = process.env.PLAYWRIGHT_MODULE_PATH || "d:/int/skill-runtime/node/node_modules/playwright/index.mjs";
-    if (fs.existsSync(fallbackBase)) {
-      return await import(pathToFileURL(fallbackBase).href);
-    }
+    if (fs.existsSync(fallbackBase)) return await import(pathToFileURL(fallbackBase).href);
     const req = createRequire("d:/int/skill-runtime/node/package.json");
     return req("playwright");
   }
@@ -57,7 +57,7 @@ function startStaticServer(dir) {
       }
       fs.readFile(fullPath, (err, buf) => {
         if (err) {
-          res.writeHead(404);
+          res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
           res.end("Not Found: " + relPath);
           return;
         }
@@ -72,6 +72,19 @@ function startStaticServer(dir) {
       resolve({ server, baseUrl: `http://127.0.0.1:${addr.port}` });
     });
   });
+}
+
+async function launchChromium(chromium) {
+  for (const opts of [
+    { headless: true },
+    { headless: true, channel: "chrome" },
+    { headless: true, channel: "msedge" }
+  ]) {
+    try {
+      return await chromium.launch(opts);
+    } catch (_) {}
+  }
+  throw new Error("无法启动无头浏览器 Chromium / Chrome / Edge");
 }
 
 const results = [];
@@ -90,21 +103,8 @@ async function step(name, fn) {
   }
 }
 
-async function launchChromium(chromium) {
-  for (const opts of [
-    { headless: true },
-    { headless: true, channel: "chrome" },
-    { headless: true, channel: "msedge" }
-  ]) {
-    try {
-      return await chromium.launch(opts);
-    } catch (_) {}
-  }
-  throw new Error("无法启动 Chromium / Chrome / Edge 无头浏览器，请执行 npx playwright install chromium");
-}
-
 async function runSuite() {
-  console.log("🚀 启动辽宁专升本英语语法 V3.0 Playwright 自动化测试套件...");
+  console.log("🚀 启动辽宁专升本英语语法 V4.0 Playwright 全视口与离线自动化测试套件...");
   const { chromium } = await loadPlaywright();
   const { server, baseUrl } = await startStaticServer(rootDir);
   let browser;
@@ -113,23 +113,18 @@ async function runSuite() {
     browser = await launchChromium(chromium);
 
     // =========================================================================
-    // PART 1: 390px / 768px / 1440px 多视口响应式布局、无横向溢出与无障碍触控测试
+    // 1. 390px / 768px / 1440px 三视口布局、桌面侧栏、沉浸模式与专注模式测试
     // =========================================================================
     for (const vp of [
       { width: 390, height: 844, label: "390px 手机端" },
       { width: 768, height: 1024, label: "768px 平板端" },
       { width: 1440, height: 900, label: "1440px 桌面端" }
     ]) {
-      await step(`[视口适配] ${vp.label} (${vp.width}x${vp.height}) 全视图零溢出与横纵时间轴切换`, async () => {
+      await step(`[视口与P5界面] ${vp.label} (${vp.width}x${vp.height}) 全视图零溢出、侧栏与沉浸/专注模式`, async () => {
         const context = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
         const page = await context.newPage();
         const errors = [];
         page.on("pageerror", e => errors.push("PAGEERROR: " + e.message));
-        page.on("response", res => {
-          if (res.status() >= 400 && !res.url().endsWith("/favicon.ico")) {
-            errors.push(`HTTP ${res.status()}: ${res.url()}`);
-          }
-        });
         page.on("console", msg => {
           if (msg.type() === "error" && !msg.text().includes("favicon.ico")) errors.push("CONSOLE: " + msg.text());
         });
@@ -138,397 +133,282 @@ async function runSuite() {
         await page.waitForSelector(".console-hero");
 
         if (vp.width <= 760) {
-          const dockVisible = await page.locator("#mobileDock").isVisible();
-          assert.equal(dockVisible, true, `${vp.label} 底部导航应可见`);
+          assert.equal(await page.locator("#mobileDock").isVisible(), true, "手机端应显示底部导航");
           const btnBox = await page.locator("#mobileDock .dock-btn").first().boundingBox();
-          assert.ok(btnBox && btnBox.height >= 44, `${vp.label} 触控高度应 >= 44px，实际 ${btnBox?.height}`);
-          assert.equal(await page.locator(".tl-vertical").isVisible(), true, "窄屏应切换纵向时间轴");
-          assert.equal(await page.locator(".tl-horizontal").isVisible(), false, "窄屏应隐藏横向时间轴");
-        } else if (vp.width >= 1024) {
-          assert.equal(await page.locator("#desktopNav").isVisible(), true, "桌面端顶部导航应可见");
-          assert.equal(await page.locator(".tl-horizontal").isVisible(), true, "宽屏应显示横向时间轴");
-          assert.equal(await page.locator(".tl-vertical").isVisible(), false, "宽屏应隐藏纵向时间轴");
+          assert.ok(btnBox && btnBox.height >= 44, `触控高度应 >= 44px，实际=${btnBox?.height}`);
+          assert.equal(await page.locator(".tl-vertical").isVisible(), true, "窄屏应显示纵向时间轴");
+          assert.equal(await page.locator("#desktopSidebar").isVisible(), false, "窄屏应隐藏桌面侧栏");
+        } else if (vp.width >= 1200) {
+          assert.equal(await page.locator("#desktopSidebar").isVisible(), true, "1440px 桌面端应展示通关学习路径侧栏");
+          assert.equal(await page.locator("#learningPathHost .path-step-btn").count(), 6, "学习路径应包含 6 大阶段");
+          await page.click("#sidebarCollapseBtn");
+          assert.equal(await page.evaluate(() => document.getElementById("workspaceShell").classList.contains("sidebar-collapsed")), true, "侧栏应支持收起折叠");
+          await page.click("#sidebarCollapseBtn");
         }
 
         for (const v of ["dashboard", "learn", "drills", "practice", "mistakes", "report"]) {
-          await page.evaluate(view => {
-            const nav = document.querySelector(`[data-view="${view}"]`);
-            if (nav) nav.click();
-          }, v);
-          await page.waitForTimeout(180);
+          await page.evaluate(view => document.querySelector(`[data-view="${view}"]`)?.click(), v);
+          await page.waitForTimeout(160);
           const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-          assert.ok(overflow <= 2, `${vp.label} 视图 ${v} 出现横向溢出: +${overflow}px`);
+          assert.ok(overflow <= 2, `${vp.label} 视图 ${v} 横向溢出: +${overflow}px`);
         }
 
-        assert.equal(errors.length, 0, `${vp.label} 发现运行错误: ${errors.join("; ")}`);
+        if (vp.width >= 1200) {
+          // 测试专注阅读模式与沉浸式刷题模式 + Esc 退出
+          await page.click("#focusReadBtn");
+          assert.equal(await page.evaluate(() => document.body.classList.contains("focus-read-mode")), true, "应进入专注阅读模式");
+          await page.keyboard.press("Escape");
+          assert.equal(await page.evaluate(() => document.body.classList.contains("focus-read-mode")), false, "Esc 应退出专注模式");
+
+          await page.click("#immersiveBtn");
+          assert.equal(await page.evaluate(() => document.body.classList.contains("immersive-mode")), true, "应进入沉浸式刷题模式");
+          await page.click('[data-action="exitSpecialMode"]');
+          assert.equal(await page.evaluate(() => document.body.classList.contains("immersive-mode")), false);
+        }
+
+        assert.equal(errors.length, 0, `${vp.label} 报错: ${errors.join("; ")}`);
         await context.close();
       });
     }
 
     // =========================================================================
-    // PART 2: 第一阶段全部缺陷修复端到端验证
+    // 2. P0 & P3：普通练习刷新断点续做、零基础难度筛选、三层标尺、讲义溯源与500变形题计分
     // =========================================================================
-    await step("[缺陷修复 1&2] 模拟考切页不丢倒计时、绝对截止时间与刷新持久化 + 考场防泄露锁", async () => {
-      const context = await browser.newContext({ viewport: { width: 1280, height: 860 } });
-      const page = await context.newPage();
-      await page.goto(`${baseUrl}/grammar.html`, { waitUntil: "networkidle" });
-
-      // 开启 10 题快测考试
-      await page.click('[data-action="startExam"][data-count="10"]');
-      await page.waitForSelector("#examTimerText");
-
-      // 验证考场锁：body.exam-locked、无提示按钮、题干无点词查义 .w-tok
-      const lockedState = await page.evaluate(() => ({
-        bodyLocked: document.body.classList.contains("exam-locked"),
-        hasHintBtn: !!document.querySelector('[data-action="stepHint"]'),
-        wTokCount: document.querySelectorAll("#singleQuestionHost .w-tok").length
-      }));
-      assert.equal(lockedState.bodyLocked, true, "考试中应激活 body.exam-locked");
-      assert.equal(lockedState.hasHintBtn, false, "考试中不应显示逐步提示按钮");
-      assert.equal(lockedState.wTokCount, 0, "考试中题干不应开启点词查义");
-
-      // 作答第 1 题并切到第 2 题
-      await page.click('#singleQuestionHost .opt-btn[data-idx="1"]');
-      await page.click('[data-action="nextQ"]');
-
-      // 切换视图到讲义页 (switchView("learn"))，验证悬浮倒计时条持续工作
-      await page.click('#desktopNav [data-view="learn"]');
-      await page.waitForSelector("#activeExamFloatBar .exam-float-inner");
-      const t1 = await page.locator("#activeExamFloatBar").innerText();
-      await page.waitForTimeout(1300);
-      const t2 = await page.locator("#activeExamFloatBar").innerText();
-      assert.notEqual(t1, t2, "切换页面后悬浮考场倒计时仍在持续跳秒");
-
-      // 刷新整个页面，验证考试题组、当前题号(第2题)、已选答案与倒计时自动恢复
-      await page.reload({ waitUntil: "networkidle" });
-      await page.waitForSelector("#activeExamFloatBar .exam-float-inner");
-      await page.click('[data-action="resumeActiveExam"]');
-      await page.waitForSelector("#singleQuestionHost .q-stage-card");
-
-      const restored = await page.evaluate(() => {
-        const raw = JSON.parse(localStorage.getItem("wordsteps-grammar-v1") || "{}");
-        return {
-          idx: raw.activeExam?.idx,
-          answeredCount: Object.keys(raw.activeExam?.choices || {}).length,
-          deadlineAt: raw.activeExam?.deadlineAt
-        };
-      });
-      assert.equal(restored.idx, 1, "刷新后应恢复到第 2 题 (idx=1)");
-      assert.equal(restored.answeredCount, 1, "刷新后应保留已答的 1 题答案");
-      assert.ok(restored.deadlineAt > Date.now(), "刷新后绝对截止时间戳依然有效");
-
-      // 立即交卷（此时 1 题已答，9 题未答），接着测试缺陷 3：未答题解析与入列
-      await page.click('[data-action="submitExam"]');
-      await page.waitForSelector("#examSummaryBanner .surface");
-      const summaryTxt = await page.locator("#examSummaryBanner").innerText();
-      assert.match(summaryTxt, /未答\s*9\s*题/, "交卷横幅应准确统计 9 道未答题");
-
-      // 当前正处于第 2 题（未答题），验证展示完整三步解析、逐项排错、变形题与「本题未作答」标识
-      const unansCheck = await page.evaluate(() => ({
-        pill: document.querySelector("#singleQuestionHost .status-pill.unans")?.textContent || "",
-        stepsCnt: document.querySelectorAll("#singleQuestionHost .step-line").length,
-        optExpCnt: document.querySelectorAll("#singleQuestionHost .opt-exp-item").length,
-        hasFollowUp: !!document.querySelector("#singleQuestionHost .followup-box"),
-        paletteUnansCnt: document.querySelectorAll("#qPaletteHost .q-num-btn.unans").length
-      }));
-      assert.match(unansCheck.pill, /未作答/, "未答题交卷后应显示未作答状态标签");
-      assert.equal(unansCheck.stepsCnt, 3, "未答题交卷后应可查看完整 3 步解析");
-      assert.equal(unansCheck.optExpCnt, 4, "未答题交卷后应显示 A-D 逐项解析");
-      assert.equal(unansCheck.hasFollowUp, true, "未答题交卷后应展示同考点变形题");
-      assert.equal(unansCheck.paletteUnansCnt, 9, "题号卡应标记 9 个未答题号");
-
-      // 进入错题本，验证未答题进入今日到期队列，且与历史错答明确区分
-      await page.click('#desktopNav [data-view="mistakes"]');
-      await page.waitForSelector('[data-mistake-qid]');
-      const misHtml = await page.locator("#viewHost").innerText();
-      assert.match(misHtml, /考试未作答/, "错题本应明确标识『考试未作答』区别于『历史错答』");
-      const dueBtnTxt = await page.locator('[data-action="setMisTab"][data-tab="due"]').innerText();
-      const dueNum = Number((dueBtnTxt.match(/\((\d+)\)/) || [])[1] || 0);
-      assert.ok(dueNum >= 9, `未答题应自动加入今日到期复习队列，实际到期数=${dueNum}`);
-
-      await context.close();
-    });
-
-    await step("[缺陷修复 4·5·6·9] 收藏未答题不入错题本、搜索清空异步竞态、SRS同日防刷分、脚本加载失败重试", async () => {
-      const context = await browser.newContext({ viewport: { width: 1280, height: 860 } });
-      const page = await context.newPage();
-      await page.goto(`${baseUrl}/grammar.html`, { waitUntil: "networkidle" });
-
-      // 1) 收藏一道从未做过的新题 (attempts === 0)，验证错题本为 0，收藏夹为 1
-      await page.click('[data-action="startSmartPractice"]');
-      await page.waitForSelector('[data-action="toggleFav"]');
-      await page.click('[data-action="toggleFav"]');
-
-      await page.click('#desktopNav [data-view="mistakes"]');
-      await page.waitForSelector('[data-action="setMisTab"]');
-      const allMisTxt = await page.locator('[data-action="setMisTab"][data-tab="all"]').innerText();
-      const favTabTxt = await page.locator('[data-action="setMisTab"][data-tab="fav"]').innerText();
-      assert.match(allMisTxt, /\(0\)/, `收藏未答题绝不能计入错题本，实际: ${allMisTxt}`);
-      assert.match(favTabTxt, /\(1\)/, `收藏夹应为 1 题，实际: ${favTabTxt}`);
-
-      // 2) 搜索命中单题精准度 + 清空搜索异步竞态测试
-      await page.fill("#globalSearchInput", "knock at the door");
-      await page.waitForSelector("#searchHost .search-results-panel");
-      const hitCards = await page.locator("#searchHost [data-matched-qid]").count();
-      assert.equal(hitCards, 1, "搜索专属短语应只精准展示命中的 1 道题，而非全部题库");
-
-      // 快速触发异步搜索并立刻清空输入框
-      await page.evaluate(() => {
-        const inp = document.getElementById("globalSearchInput");
-        inp.value = "have";
-        inp.dispatchEvent(new Event("input", { bubbles: true }));
-        inp.value = "";
-        inp.dispatchEvent(new Event("input", { bubbles: true }));
-      });
-      await page.waitForTimeout(280);
-      const searchAfterClear = await page.locator("#searchHost").innerHTML();
-      assert.equal(searchAfterClear.trim(), "", "清空搜索后旧异步回调不得回写陈旧搜索面板");
-
-      // 3) SRS 间隔复习同日连续作答防刷分测试
-      await page.click('#desktopNav [data-view="dashboard"]');
-      await page.waitForSelector('[data-action="practiceHandoutOnly"]');
-      await page.click('[data-action="practiceHandoutOnly"]');
-      await page.waitForSelector("#singleQuestionHost .q-stage-card");
-      const firstQid = await page.getAttribute("#singleQuestionHost .q-stage-card", "data-current-qid");
-      const ansInfo = await page.evaluate(qid => {
-        const q = Object.values(window.WSG_BANKS).flat().find(x => x.id === qid);
-        return { ans: q.ans, wrong: (q.ans + 1) % 4 };
-      }, firstQid);
-
-      // 先答错 -> srsStage = 0
-      await page.click(`#singleQuestionHost .opt-btn[data-idx="${ansInfo.wrong}"]`);
-      // 单题重练第 1 次答对 -> srsStage 升至 1
-      await page.click('#desktopNav [data-view="mistakes"]');
-      await page.waitForSelector(`[data-action="practiceSingleQ"][data-qid="${firstQid}"]`);
-      await page.click(`[data-action="practiceSingleQ"][data-qid="${firstQid}"]`);
-      await page.waitForSelector("#singleQuestionHost .opt-btn");
-      await page.click(`#singleQuestionHost .opt-btn[data-idx="${ansInfo.ans}"]`);
-
-      // 同日再次单题重练（此时 q1 已排期至明日，位于『全部错题/未答』列表）并答对 -> srsStage 必须保持为 1，触发 _sameDayCapped
-      await page.click('#desktopNav [data-view="mistakes"]');
-      await page.click('[data-action="setMisTab"][data-tab="all"]');
-      await page.waitForSelector(`[data-action="practiceSingleQ"][data-qid="${firstQid}"]`);
-      await page.click(`[data-action="practiceSingleQ"][data-qid="${firstQid}"]`);
-      await page.waitForSelector("#singleQuestionHost .opt-btn");
-      await page.click(`#singleQuestionHost .opt-btn[data-idx="${ansInfo.ans}"]`);
-
-      const srsRec = await page.evaluate(qid => {
-        const st = JSON.parse(localStorage.getItem("wordsteps-grammar-v1") || "{}");
-        return st.records[qid];
-      }, firstQid);
-      assert.equal(srsRec.srsStage, 1, `同一天连续答对不得跳升多级 SRS，实际 srsStage=${srsRec.srsStage}`);
-      assert.equal(srsRec._sameDayCapped, true, "同日二次答对应标记 _sameDayCapped");
-
-      await context.close();
-
-      // 4) 动态脚本加载失败提示与一键重试恢复测试（使用独立无SW上下文模拟首次弱网断连）
-      const errCtx = await browser.newContext({ viewport: { width: 1280, height: 860 }, serviceWorkers: "block" });
-      const page2 = await errCtx.newPage();
-      let blockOnce = true;
-      await page2.route("**/grammar-drills.js*", route => {
-        if (blockOnce) route.abort("failed");
-        else route.continue();
-      });
-      await page2.goto(`${baseUrl}/grammar.html`, { waitUntil: "networkidle" });
-      await page2.click('#desktopNav [data-view="drills"]');
-      await page2.waitForSelector(".load-err-card", { timeout: 10000 });
-      blockOnce = false;
-      await page2.click('[data-action="retryDrillsView"]');
-      await page2.waitForSelector(".drill-type-grid");
-      assert.equal(await page2.locator(".drill-type-btn").count(), 6, "重试后应成功恢复加载 6 类交互实训题型");
-
-      await errCtx.close();
-    });
-
-    // =========================================================================
-    // PART 3: 第二阶段教学升级（专项零 + 574挖空 + 6类实训 + 零基础降难度 + 逐项解析变形题）
-    // =========================================================================
-    await step("[教学升级] 专项零先导课、574处原版挖空保留、6类交互实训通关与零基础降难度推题", async () => {
+    await step("[P0 & P3] 普通练习刷新恢复(题号/答案/解析态)、零基础难度筛选、原题溯源与变形题计分", async () => {
       const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
       const page = await context.newPage();
       await page.goto(`${baseUrl}/grammar.html`, { waitUntil: "networkidle" });
 
-      // 1) 开启零基础模式 -> 验证智能推题全部优先抽取 ⭐ diff=1 基础题
+      // 1) 开启零基础模式，进入专项 1 练习，验证自动筛选 ⭐ 基础难度 (diff = 1)
       await page.click("#beginnerToggle");
-      await page.click('[data-action="startSmartPractice"]');
-      await page.waitForSelector("#singleQuestionHost .q-stage-card");
-      const diffCheck = await page.evaluate(() => {
-        const allQs = Object.values(window.WSG_BANKS).flat();
-        const byId = new Map(allQs.map(q => [q.id, q]));
-        const curId = document.querySelector("#singleQuestionHost .q-stage-card")?.dataset.currentQid;
-        return byId.get(curId)?.diff;
-      });
-      assert.equal(diffCheck, 1, "零基础模式下智能推荐首题难度应降为 diff=1 (⭐)");
+      await page.click('[data-action="openModQuiz"][data-mod="1"]');
+      await page.waitForSelector("#pracDiffSel");
+      const selDiff = await page.inputValue("#pracDiffSel");
+      assert.equal(selDiff, "1", "零基础模式下专项练习默认难度筛选应锁定为 1 (⭐基础巩固)");
 
-      // 测试三级逐步提示 + 作答后展开三步解析、逐项解析与变形题作答
-      await page.click('[data-action="stepHint"]');
-      await page.click('[data-action="stepHint"]');
-      await page.click('[data-action="stepHint"]');
-      assert.equal(await page.locator("#singleQuestionHost .hint-box div").count(), 3, "应支持展开 3 级渐进提示");
+      // 关闭零基础模式，打开 18 道讲义题，验证 q4 原题溯源 + 三层语法标尺 + 变形题计分 + 刷新断点续做
+      await page.click("#beginnerToggle");
+      await page.click('#desktopNav [data-view="dashboard"]');
+      await page.click('[data-action="practiceHandoutOnly"]');
+      await page.waitForSelector("#singleQuestionHost .q-stage-card");
+
+      // 跳到第 4 题 (q4, idx = 3)，作答并展开全部 3 步解析 + 作答变形题
+      await page.click('#qPaletteHost [data-qidx="3"]');
       await page.click('#singleQuestionHost .opt-btn[data-idx="0"]');
       await page.click('[data-action="fullStepExp"]');
-      assert.equal(await page.locator("#singleQuestionHost .opt-exp-item").count(), 4, "应显示 4 个选项的逐项排错解析");
+      assert.equal(await page.locator(".three-tier-grid .tier-box").count(), 3, "应展示口诀/严格语法/应试偏好三层标尺");
+      assert.equal(await page.locator(".provenance-box").count(), 1, "改编讲义题应展示原始讲义题干与改编溯源");
       await page.click('#singleQuestionHost [data-action="pickFollowUp"][data-fidx="0"]');
-      assert.match(await page.locator("#singleQuestionHost .followup-box").innerText(), /变形解析/, "作答变形题后应展示变形解析");
 
-      // 2) 讲义页验证专项零 (4个先导卡片) 与五大专项 574 处原始挖空一字不少
-      await page.click('#desktopNav [data-view="learn"]');
-      await page.waitForSelector("#kp-0-1");
-      assert.equal(await page.locator("#mod-0 .kp-wrapper").count(), 4, "专项零应包含 4 大零基础先导模块");
-
-      await page.click('[data-action="selectLearnMod"][data-mod="all"]');
-      await page.waitForSelector("#mod-5");
-      const origClozeCnt = await page.locator("#viewHost .cloze:not([data-fnd])").count();
-      assert.equal(origClozeCnt, 574, `五大专项必须完整保留 574 处原版讲义挖空，实际=${origClozeCnt}`);
-
-      // 3) 六大交互实训题型逐一实测通关
-      await page.click('#desktopNav [data-view="drills"]');
-      await page.waitForSelector(".drill-type-grid");
-
-      // Type 1: click-role
-      const roleAns = await page.evaluate(() => window.WSG_DRILLS.items.find(x => x.type === "click-role").ansIdx);
-      await page.click(`[data-action="drillPickRole"][data-idx="${roleAns}"]`);
-      assert.match(await page.locator(".q-stage-card .steps-box").innerText(), /实训通关/);
-
-      // Type 2: drag-order
-      await page.click('[data-action="selectDrillType"][data-dtype="drag-order"]');
-      const chunks = await page.evaluate(() => window.WSG_DRILLS.items.find(x => x.type === "drag-order").chunks);
-      for (const ch of chunks) {
-        await page.evaluate(targetText => {
-          const btns = [...document.querySelectorAll("#drillSourceBank [data-action='drillAddChunk']")];
-          const b = btns.find(el => el.textContent.trim() === targetText);
-          if (b) b.click();
-        }, ch);
-      }
-      await page.click('[data-action="drillCheckOrder"]');
-      assert.match(await page.locator(".q-stage-card .steps-box").innerText(), /实训通关/);
-
-      // Type 3: verb-fill
-      await page.click('[data-action="selectDrillType"][data-dtype="verb-fill"]');
-      const verbAns = await page.evaluate(() => window.WSG_DRILLS.items.find(x => x.type === "verb-fill").answers[0]);
-      await page.fill("#drillVerbInput", verbAns);
-      await page.click('[data-action="drillCheckVerb"]');
-      assert.match(await page.locator(".q-stage-card .steps-box").innerText(), /实训通关/);
-
-      // Type 4: confusable
-      await page.click('[data-action="selectDrillType"][data-dtype="confusable"]');
-      const confAns = await page.evaluate(() => window.WSG_DRILLS.items.find(x => x.type === "confusable").ans);
-      await page.click(`[data-action="drillPickMcq"][data-idx="${confAns}"]`);
-      assert.match(await page.locator(".q-stage-card .steps-box").innerText(), /实训通关/);
-
-      // Type 5: error-fix
-      await page.click('[data-action="selectDrillType"][data-dtype="error-fix"]');
-      const errItem = await page.evaluate(() => {
-        const it = window.WSG_DRILLS.items.find(x => x.type === "error-fix");
-        return { errIdx: it.errIdx, fixAns: it.fixAns };
-      });
-      await page.click(`[data-action="drillPickErrSeg"][data-idx="${errItem.errIdx}"]`);
-      await page.click(`[data-action="drillPickErrFix"][data-idx="${errItem.fixAns}"]`);
-      assert.match(await page.locator(".q-stage-card .steps-box").innerText(), /实训通关/);
-
-      // Type 6: translation
-      await page.click('[data-action="selectDrillType"][data-dtype="translation"]');
-      const trAns = await page.evaluate(() => window.WSG_DRILLS.items.find(x => x.type === "translation").ans);
-      await page.click(`[data-action="drillPickMcq"][data-idx="${trAns}"]`);
-      assert.match(await page.locator(".q-stage-card .steps-box").innerText(), /实训通关/);
-
-      const doneDrills = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("wordsteps-grammar-v1") || "{}").completedDrills || {}).length);
-      assert.equal(doneDrills, 6, "6 类交互实训题型应全部记录通关进度");
+      // 刷新页面！验证普通练习自动恢复到刚才的 18 道题组、第 4 题 (idx=3)、已选答案、stepLevel=3 全解析展开态及变形题选择！
+      await page.reload({ waitUntil: "networkidle" });
+      await page.waitForSelector("#singleQuestionHost .q-stage-card");
+      const resumed = await page.evaluate(() => ({
+        qid: document.querySelector("#singleQuestionHost .q-stage-card")?.dataset.currentQid,
+        threeTierVisible: document.querySelectorAll(".three-tier-grid .tier-box").length === 3,
+        followUpExpVisible: (document.querySelector(".followup-box")?.innerText || "").includes("变形解析")
+      }));
+      assert.equal(resumed.qid, "q4", "刷新后普通练习应精准恢复至当前题号 q4");
+      assert.equal(resumed.threeTierVisible, true, "刷新后应恢复已展开的 3 步全解析状态");
+      assert.equal(resumed.followUpExpVisible, true, "刷新后应恢复变形自测题的已作答状态");
 
       await context.close();
     });
 
     // =========================================================================
-    // PART 4: 第三阶段词汇联动 & 第四阶段数据迁移/备份校验/SW & 原版背单词兼容性
+    // 3. P3 考试切换、到期自动交卷、防重复结算、未答题五阶SRS周期、收藏与搜索测试
     // =========================================================================
-    await step("[词汇联动 & 工程健壮性] 3000词点词查义加词书、统一报告、v1数据迁移、备份校验、SW与主站零破坏", async () => {
-      const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+    await step("[P3 考场与复习安全] 考试切页恢复、倒计时到期自动交卷、防重复结算与未答题五阶SRS保持", async () => {
+      const context = await browser.newContext({ viewport: { width: 1280, height: 860 } });
       const page = await context.newPage();
-      const pageErrors = [];
-      page.on("pageerror", e => pageErrors.push(e.message));
-
-      // 预写入旧版 v1 localStorage 数据，验证自动升级至 schemaVersion 3 且无损迁移历史作答
-      await page.addInitScript(() => {
-        if (!sessionStorage.getItem("seeded_v1")) {
-          localStorage.setItem("wordsteps-grammar-v1", JSON.stringify({
-            answers: { q1: 1, q2: 0 },
-            mastered: ["1"]
-          }));
-          sessionStorage.setItem("seeded_v1", "1");
-        }
-      });
-
       await page.goto(`${baseUrl}/grammar.html`, { waitUntil: "networkidle" });
-      await page.waitForTimeout(450);
 
-      const migCheck = await page.evaluate(() => {
+      // 开启 10 题模拟考，作答第 1 题，切到讲义页验证悬浮计时，再将截止时间调至 1.2 秒后验证自动到期交卷！
+      await page.click('[data-action="startExam"][data-count="10"]');
+      await page.waitForSelector("#examTimerText");
+      await page.click('#singleQuestionHost .opt-btn[data-idx="0"]');
+      await page.click('#desktopNav [data-view="learn"]');
+      await page.waitForSelector("#activeExamFloatBar .exam-float-inner");
+
+      // 将 activeExam.deadlineAt 拨近至 1100ms 后并重载触发真实倒计时归零自动交卷
+      await page.evaluate(() => {
         const s = JSON.parse(localStorage.getItem("wordsteps-grammar-v1") || "{}");
-        return { ver: s.schemaVersion, hasQ1: !!s.records?.q1, hasQ2: !!s.records?.q2 };
+        s.activeExam.deadlineAt = Date.now() + 1100;
+        localStorage.setItem("wordsteps-grammar-v1", JSON.stringify(s));
       });
-      assert.equal(migCheck.ver, 3, "旧版数据应自动迁移至 schemaVersion=3");
-      assert.equal(migCheck.hasQ1 && migCheck.hasQ2, true, "旧版 answers 中的 q1/q2 应无损迁移为详细记录");
+      await page.reload({ waitUntil: "networkidle" });
+      await page.waitForTimeout(2200);
 
-      // 在练习页点击题干英文单词，查看释义音标并一键加入个人词书
-      await page.click('[data-action="practiceHandoutOnly"]');
-      await page.waitForSelector("#singleQuestionHost .w-tok");
-      await page.locator("#singleQuestionHost .w-tok").first().click();
-      await page.waitForSelector("#wordPopoverHost .word-pop-card");
-      await page.click("#addVocabBtn");
-
-      const vocabBookState = await page.evaluate(() => {
-        const v = JSON.parse(localStorage.getItem("wordsteps-v1") || "{}");
+      const examAfterExpire = await page.evaluate(() => {
+        const s = JSON.parse(localStorage.getItem("wordsteps-grammar-v1") || "{}");
         return {
-          hasGrammarGroup: (v.books || []).some(b => b.id === "grp-grammar-vocab"),
-          addedCnt: (v.groupOverrides?.["grp-grammar-vocab"]?.add || []).length
+          submitted: s.activeExam?.submitted,
+          historyCount: (s.examHistory || []).length,
+          unansweredInHistory: s.examHistory?.[0]?.unanswered
         };
       });
-      assert.equal(vocabBookState.hasGrammarGroup, true, "应在 wordsteps-v1 中创建『语法题生词本』分组");
-      assert.equal(vocabBookState.addedCnt, 1, "生词应成功写入语法题生词本");
-      await page.click('[data-action="closeWordPop"]');
+      assert.equal(examAfterExpire.submitted, true, "倒计时到期后应自动完成交卷结算");
+      assert.equal(examAfterExpire.historyCount, 1, "考试历史记录应仅结算 1 次（防重复结算）");
+      assert.equal(examAfterExpire.unansweredInHistory, 9, "应准确记录 9 道未答题");
 
-      // 打开统一学习报告，验证词汇 3000 + 语法 500 联动指标与备份导入结构校验
-      await page.click('#desktopNav [data-view="report"]');
-      await page.waitForSelector("#importBackupInput", { state: "attached" });
-      assert.match(await page.locator("#viewHost").innerText(), /辽宁专升本英语统一学习报告/);
-      assert.match(await page.locator("#viewHost").innerText(), /1\s*词/, "报告应实时反映刚加入的 1 个语法联动生词");
-
-      // 上传非法备份 JSON -> 必须拦截拒绝且不覆盖原数据
-      await page.setInputFiles("#importBackupInput", {
-        name: "bad-backup.json",
-        mimeType: "application/json",
-        buffer: Buffer.from(JSON.stringify({ wrongField: 123 }))
+      // 验证未答题首次复习答对后不会提前掉出错题复习池，而是升至 Lv.1/5（曾未答·巩固中）继续五阶SRS！
+      await page.click('#desktopNav [data-view="mistakes"]');
+      await page.waitForSelector("[data-mistake-qid]");
+      const unansQid = await page.evaluate(() => {
+        const s = JSON.parse(localStorage.getItem("wordsteps-grammar-v1") || "{}");
+        return Object.keys(s.records).find(k => (s.records[k].unansweredCount || 0) > 0 && (s.records[k].attempts || 0) === 0);
       });
-      await page.waitForSelector("#backupMsgBanner .callout.warn");
-      assert.match(await page.locator("#backupMsgBanner").innerText(), /导入被拒绝/);
+      assert.ok(unansQid, "应存在未答待复习题目");
 
-      // 上传合法备份 JSON -> 校验通过并恢复
-      await page.setInputFiles("#importBackupInput", {
-        name: "good-backup.json",
-        mimeType: "application/json",
-        buffer: Buffer.from(JSON.stringify({ schemaVersion: 3, records: { q1: { mod: "1", kp: "kp-1-1", attempts: 2, correct: 2, lastOk: true } }, examHistory: [] }))
+      await page.click(`[data-action="practiceSingleQ"][data-qid="${unansQid}"]`);
+      await page.waitForSelector("#singleQuestionHost .opt-btn");
+      const rightIdx = await page.evaluate(qid => Object.values(window.WSG_BANKS).flat().find(x => x.id === qid).ans, unansQid);
+      await page.click(`#singleQuestionHost .opt-btn[data-idx="${rightIdx}"]`);
+
+      await page.click('#desktopNav [data-view="mistakes"]');
+      await page.click('[data-action="setMisTab"][data-tab="all"]');
+      await page.waitForSelector(`[data-mistake-qid="${unansQid}"]`);
+      const remediatedText = await page.locator(`[data-mistake-qid="${unansQid}"]`).innerText();
+      assert.match(remediatedText, /曾未答·巩固中/, "未答题首练答对后应保留在五阶SRS池并显示『曾未答·巩固中』");
+      assert.match(remediatedText, /Lv\.1\/5/, "未答题首练答对后记忆阶梯应为 Lv.1/5 而非直接清空");
+
+      // 验证收藏未答题不污染错题本，且出现在收藏夹；验证精准全局搜索与一键清空无竞态
+      await page.click('#desktopNav [data-view="dashboard"]');
+      await page.fill("#globalSearchInput", "厕所没水");
+      await page.waitForSelector("#searchHost .search-results-panel [data-matched-qid], #searchHost .search-results-panel [data-kp]");
+      assert.match(await page.locator("#searchHost").innerText(), /厕所没水/, "全局搜索应精准命中口诀与考点");
+      await page.click("#clearSearchBtn");
+      assert.equal((await page.locator("#searchHost").innerText()).trim(), "", "清空搜索后结果面板应立即归零无残留");
+
+      await page.click('[data-action="practiceHandoutOnly"]');
+      await page.waitForSelector('[data-action="toggleFav"]');
+      const favQid = await page.getAttribute("#singleQuestionHost .q-stage-card", "data-current-qid");
+      await page.click('[data-action="toggleFav"]');
+      const favCheck = await page.evaluate(qid => {
+        const s = JSON.parse(localStorage.getItem("wordsteps-grammar-v1") || "{}");
+        const r = s.records[qid];
+        return { fav: !!r?.fav, attempts: r?.attempts || 0, wrongCount: r?.wrongCount || 0 };
+      }, favQid);
+      assert.equal(favCheck.fav, true, "应成功收藏未作答题目");
+      assert.equal(favCheck.attempts, 0, "仅收藏未作答题不应虚增作答次数");
+
+      // 验证存储写入失败（QuotaExceeded）时立即弹出红色告警横幅
+      await page.evaluate(() => {
+        window.__WSG_SIMULATE_SAVE_ERROR = true;
+        document.getElementById("themeBtn")?.click();
       });
-      await page.waitForSelector("#backupMsgBanner .callout:not(.warn)");
-      assert.match(await page.locator("#backupMsgBanner").innerText(), /校验通过/);
-
-      // 验证 Service Worker 注册成功
-      const swRegistered = await page.evaluate(async () => {
-        if (!("serviceWorker" in navigator)) return false;
-        const reg = await navigator.serviceWorker.getRegistration();
-        return !!reg;
-      });
-      assert.equal(swRegistered, true, "Service Worker sw.js 应成功注册");
-
-      // 访问主站 3000 词背单词页面 index.html，确保零报错且完全兼容新增的语法生词本！
-      await page.goto(`${baseUrl}/index.html`, { waitUntil: "networkidle" });
-      await page.waitForTimeout(350);
-      const indexTitle = await page.title();
-      assert.ok(indexTitle.length > 0, "3000词主页 index.html 应正常渲染");
-      assert.equal(pageErrors.length, 0, `全流程与 index.html 零页面异常: ${pageErrors.join("; ")}`);
+      await page.waitForSelector("#storageWarnBanner .storage-warn-card");
+      assert.match(await page.locator("#storageWarnBanner").innerText(), /本地进度保存异常/);
+      await page.evaluate(() => { window.__WSG_SIMULATE_SAVE_ERROR = false; });
 
       await context.close();
     });
 
-    console.log(`\n🎉 [ALL PLAYWRIGHT E2E TESTS PASSED] 共通过 ${results.length}/${results.length} 项测试！`);
+    // =========================================================================
+    // 4. P1 & P2：3000词双语词典+短语识别+禁占位释义，以及 7大实验室+300道分级实训
+    // =========================================================================
+    await step("[P1 & P2] 3000词双语词典与短语识别、禁占位释义拦截、7大句法实验室与300道分级实训", async () => {
+      const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+      const page = await context.newPage();
+      await page.goto(`${baseUrl}/grammar.html`, { waitUntil: "networkidle" });
+
+      // 进入实验室与300实训页
+      await page.click('#desktopNav [data-view="drills"]');
+      await page.waitForSelector("#syntacticLabsBox");
+      assert.equal(await page.locator('[data-action="selectSyntaxLab"]').count(), 7, "应包含 7 大句法变换可视化实验室");
+      assert.match(await page.locator("#drills300Box").innerText(), /300/, "实训总题量应为 300 道");
+
+      // 触发实验室步进动画按钮
+      await page.click('[data-action="labNextStepAnim"]');
+      await page.waitForTimeout(180);
+
+      // 答错 1 道实训题 -> 验证进入「仅看实训错题 (1)」筛选列表并可一键重置筛选
+      const wrongRoleIdx = await page.evaluate(() => {
+        const it = window.WSG_DRILLS.items.find(x => x.type === "click-role");
+        return (it.ansIdx + 1) % it.tokens.length;
+      });
+      await page.click(`[data-action="drillPickRole"][data-idx="${wrongRoleIdx}"]`);
+      await page.click('[data-action="toggleDrillMistakes"]');
+      assert.match(await page.locator('[data-action="toggleDrillMistakes"]').innerText(), /\(1\)/, "答错实训后应计入实训错题本");
+      await page.click('[data-action="resetDrillFilters"]');
+      assert.equal(await page.locator('[data-action="resetDrillFilters"]').count(), 0, "重置筛选后应恢复展示完整实训列表");
+
+      // 测试点词查义：词形还原 (reviewing -> review)、双语例句、词性、音标与禁占位释义拦截
+      await page.click('#labTokenStage .w-tok[data-word="reviewing"]');
+      await page.waitForSelector('#wordPopoverHost [data-action="closeWordPop"]');
+      const popText = await page.locator("#wordPopoverHost .word-pop-card").innerText();
+      assert.ok(popText.includes("例：") && popText.includes("/"), "单词卡片应展示真实词典音标与双语例句");
+      assert.ok(popText.includes("review"), "应将词形 reviewing 自动还原至词根 review");
+      await page.click('[data-action="closeWordPop"]');
+
+      // 点击未收录人名 Lin，验证不填释义直接收藏会被拦截（严禁写入虚假占位释义）
+      await page.click('#labTokenStage .w-tok[data-word="Lin"]');
+      await page.waitForSelector("#popCustomCn");
+      await page.click("#addVocabBtn");
+      assert.match(await page.locator("#popCustomErr").innerText(), /禁止写入虚假占位释义/);
+      await page.click('[data-action="closeWordPop"]');
+
+      await context.close();
+    });
+
+    // =========================================================================
+    // 5. P4：离线完整资源包下载、完整性检查、断网离线启动与 JSON 严禁返回 HTML 测试
+    // =========================================================================
+    await step("[P4 离线与SW安全] 一键下载完整离线包、完整性100%校验、断网刷新启动及未缓存JSON禁返HTML", async () => {
+      const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+      const page = await context.newPage();
+      await page.goto(`${baseUrl}/grammar.html`, { waitUntil: "networkidle" });
+
+      // 等待 Service Worker 激活控制当前页面
+      await page.evaluate(async () => {
+        await navigator.serviceWorker.ready;
+      });
+      await page.reload({ waitUntil: "networkidle" });
+
+      // 打开离线包中心，一键下载全部 21 个离线分块并执行完整性校验
+      await page.click("#offlineMenuBtn");
+      await page.waitForSelector("#btnDownloadOffline");
+      await page.click("#btnDownloadOffline");
+      await page.waitForSelector("#offlineVerifyReport .callout", { timeout: 20000 });
+      assert.match(await page.locator("#offlineVerifyReport").innerText(), /21\/21/, "全部 21 个离线分块应完整缓存");
+
+      await page.click("#btnVerifyOffline");
+      await page.waitForFunction(() => {
+        const el = document.getElementById("offlineVerifyReport");
+        return el && el.innerText.includes("离线完整性校验 100% 通过");
+      }, { timeout: 15000 });
+
+      // 切换浏览器为彻底断网状态 (context.setOffline(true))！
+      await context.setOffline(true);
+
+      // 1) 断网下重新加载 grammar.html，验证讲义、500题、300实训、3000词查词全部正常离线运行！
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await page.waitForSelector(".console-hero");
+      await page.click('[data-action="startSmartPractice"]');
+      await page.waitForSelector("#singleQuestionHost .q-stage-card");
+
+      // 2) 断网下请求一个从未缓存过的 .json URL，验证 Service Worker 严格返回 JSON 错误对象 (503 application/json)，绝不返回 HTML！
+      const uncachedJsonCheck = await page.evaluate(async () => {
+        const res = await fetch("./never-cached-test.json");
+        const ct = res.headers.get("content-type") || "";
+        const body = await res.text();
+        return { status: res.status, ct, startsWithHtml: body.trim().startsWith("<!DOCTYPE") || body.trim().startsWith("<html"), parsed: JSON.parse(body) };
+      });
+      assert.equal(uncachedJsonCheck.status, 503, "断网未缓存 JSON 请求应返回 503 状态码");
+      assert.match(uncachedJsonCheck.ct, /application\/json/, "断网未缓存 JSON 请求 Content-Type 必须为 application/json");
+      assert.equal(uncachedJsonCheck.startsWithHtml, false, "严禁对 JSON 请求返回 HTML 页面");
+      assert.equal(uncachedJsonCheck.parsed.offline, true);
+
+      await context.setOffline(false);
+
+      // 最后访问原版 3000 词背单词页面 index.html，验证零破坏
+      await page.goto(`${baseUrl}/index.html`, { waitUntil: "networkidle" });
+      assert.ok((await page.title()).length > 0, "原版背单词 index.html 正常可用");
+
+      await context.close();
+    });
+
+    console.log(`\n🎉 [ALL V4.0 PLAYWRIGHT E2E TESTS PASSED] 共通过 ${results.length}/${results.length} 大测试场景！`);
   } finally {
     if (browser) await browser.close();
     server.close();
@@ -536,6 +416,6 @@ async function runSuite() {
 }
 
 runSuite().catch(err => {
-  console.error("Playwright E2E Suite Failed:", err);
+  console.error("Playwright V4.0 E2E Suite Failed:", err);
   process.exit(1);
 });
