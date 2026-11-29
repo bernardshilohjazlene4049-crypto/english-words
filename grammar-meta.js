@@ -1,14 +1,15 @@
 // 词迹语法学习系统 V3.0 · 统一版本控制、核心考点目录与带超时重试的按需加载器 (grammar-meta.js)
-window.WSG_ASSET_VERSION = "3.0.0";
+window.WSG_ASSET_VERSION = "4.0.0";
 
 window.WSG_META = {
-  version: "3.0.0",
-  schemaVersion: 3,
+  version: "4.0.0",
+  schemaVersion: 4,
   totalClozes: 574,
   totalQuestions: 500,
   handoutQuestions: 18,
   authoredQuestions: 482,
-  totalDrills: 36,
+  totalDrills: 300,
+  totalLabs: 7,
   wrongReasons: [
     { id: "tense", label: "时态/时间标志误判", color: "#0284c7" },
     { id: "voice", label: "主动/被动逻辑混淆", color: "#7c3aed" },
@@ -277,7 +278,7 @@ window.WSG_shuffle = function(arr) {
 // Resilient dynamic script loader with unified cache-busting version, timeout & retry backoff
 window.WSG_loadScript = function(baseSrc, opts) {
   const options = Object.assign({ timeoutMs: 8000, retries: 2 }, opts || {});
-  const ver = window.WSG_ASSET_VERSION || "3.0.0";
+  const ver = window.WSG_ASSET_VERSION || "4.0.0";
   const versionedSrc = baseSrc.includes("?") ? baseSrc : (baseSrc + "?v=" + encodeURIComponent(ver));
 
   if (window._wsgLoading[versionedSrc]) return window._wsgLoading[versionedSrc];
@@ -365,3 +366,35 @@ window.WSG_ensureAllModules = function(includeZero = false) {
 window.WSG_ensureAllBanks = function() {
   return Promise.all(["1", "2", "3", "4", "5"].map(id => window.WSG_ensureBank(id)));
 };
+
+window.WSG_ensureLabs = function() {
+  if (window.WSG_LABS) return Promise.resolve(window.WSG_LABS);
+  return window.WSG_loadScript("./grammar-labs.js").then(() => {
+    if (!window.WSG_LABS) throw new Error("实验室数据未注册: grammar-labs");
+    return window.WSG_LABS;
+  });
+};
+
+window.WSG_OFFLINE_MANIFEST = [
+  { url: "./grammar.html", kind: "html", label: "语法系统主页面" },
+  { url: "./index.html", kind: "html", label: "3000词背单词主页面" },
+  { url: "./daily-words.json", kind: "json", label: "每日50词同步数据" },
+  { url: "./grammar.css?v=4.0.0", kind: "style", label: "液态玻璃响应式样式表" },
+  { url: "./grammar-anime.min.js?v=4.0.0", kind: "script", label: "动画引擎核心" },
+  { url: "./grammar-meta.js?v=4.0.0", kind: "script", label: "考点目录与加载器" },
+  { url: "./grammar-app.js?v=4.0.0", kind: "script", label: "学习交互与算法主引擎" },
+  { url: "./grammar-mod-0.js?v=4.0.0", kind: "script", label: "专项零：零基础先导课" },
+  { url: "./grammar-mod-1.js?v=4.0.0", kind: "script", label: "专项一讲义（时态与语态）" },
+  { url: "./grammar-mod-2.js?v=4.0.0", kind: "script", label: "专项二讲义（虚拟语气）" },
+  { url: "./grammar-mod-3.js?v=4.0.0", kind: "script", label: "专项三讲义（非谓语动词）" },
+  { url: "./grammar-mod-4.js?v=4.0.0", kind: "script", label: "专项四讲义（定从与状从）" },
+  { url: "./grammar-mod-5.js?v=4.0.0", kind: "script", label: "专项五讲义（名从与主谓一致）" },
+  { url: "./grammar-labs.js?v=4.0.0", kind: "script", label: "7大句法变换可视化实验室" },
+  { url: "./grammar-drills.js?v=4.0.0", kind: "script", label: "300道六维分级交互实训" },
+  { url: "./grammar-bank-1.js?v=4.0.0", kind: "script", label: "专项一题库（100题+100变形）" },
+  { url: "./grammar-bank-2.js?v=4.0.0", kind: "script", label: "专项二题库（100题+100变形）" },
+  { url: "./grammar-bank-3.js?v=4.0.0", kind: "script", label: "专项三题库（100题+100变形）" },
+  { url: "./grammar-bank-4.js?v=4.0.0", kind: "script", label: "专项四题库（100题+100变形）" },
+  { url: "./grammar-bank-5.js?v=4.0.0", kind: "script", label: "专项五题库（100题+100变形）" },
+  { url: "./vocab-dict.js?v=4.0.0", kind: "script", label: "3000词双语例句与短语全量词典" }
+];
